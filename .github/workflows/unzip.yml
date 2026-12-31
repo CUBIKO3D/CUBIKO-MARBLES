@@ -1,0 +1,31 @@
+name: unzip
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import zipfile,pathlib,shutil
+          z=pathlib.Path('cubiko-marbles.zip')
+          if z.exists():
+              out=pathlib.Path('/tmp/x'); out.mkdir(exist_ok=True)
+              zipfile.ZipFile(z).extractall(out)
+              idx=sorted(out.rglob('index.html'),key=lambda p:len(p.parts))
+              src=idx[0].parent if idx else out
+              for p in src.iterdir():
+                  if p.name in ('.git','.github','__MACOSX'): continue
+                  d=pathlib.Path(p.name)
+                  if p.is_dir(): shutil.copytree(p,d,dirs_exist_ok=True)
+                  else: shutil.copy2(p,d)
+              z.unlink()
+          pathlib.Path('.github/workflows/unzip.yml').unlink(missing_ok=True)
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git diff --cached --quiet || git commit -m "Add website files"
+          git push
